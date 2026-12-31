@@ -1,0 +1,27 @@
+name: Build html+
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ekstrak zip
+        run: |
+          shopt -s nullglob
+          zips=(*.zip)
+          if [ ${#zips[@]} -ne 1 ]; then echo "::error::Harus ada tepat 1 file .zip di halaman utama repo, ditemukan ${#zips[@]}"; exit 1; fi
+          unzip -q "${zips[0]}" -d src
+          found=$(find src -name settings.gradle -print -quit)
+          if [ -z "$found" ]; then echo "::error::settings.gradle tidak ada di dalam zip"; exit 1; fi
+          echo "PROJECT_DIR=$(dirname "$found")" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.7'}
+      - name: Build APK
+        run: gradle -p "$PROJECT_DIR" assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: htmlplus-apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
